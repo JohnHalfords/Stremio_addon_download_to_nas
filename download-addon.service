@@ -1,0 +1,23 @@
+# systemd service for the "Download to NAS" Stremio add-on.
+# Copy to /etc/systemd/system/download-addon.service, adjust User and the paths, then:
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now download-addon
+#   sudo journalctl -u download-addon -f      (follow the log)
+
+[Unit]
+Description=Stremio add-on: pick a torrent release and download it to the NAS
+After=network-online.target remote-fs.target
+Wants=network-online.target
+
+[Service]
+# Run as the user that may write to the download and target folders
+User=YOUR_USER
+WorkingDirectory=/opt/download-addon
+# systemd does not read .env by itself; this loads all settings from it
+EnvironmentFile=/opt/download-addon/.env
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

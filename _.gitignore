@@ -1,0 +1,7 @@
+# Private settings: never commit these
+.env
+
+# Logs and local leftovers
+*.log
+*.bak
+node_modules/
