@@ -10,8 +10,9 @@
  * qBittorrent, a short confirmation video ("Download started") is played and
  * the film downloads in the background. When qBittorrent reports the download
  * as finished it calls this add-on again (/done/<hash>). The add-on then moves
- * the film into its own folder "Title (Year) a1b2c" in the target folder,
- * ready to be picked up by a local-files library add-on.
+ * the film into its own folder "Title (Year)" in the target folder, ready to be
+ * picked up by a local-files library add-on. The file name itself is not changed;
+ * several versions of the same film share the folder.
  *
  * Flow
  * ----
@@ -84,7 +85,7 @@ const CONFIRMATION_VIDEO = __dirname + '/started.mp4';
 // The manifest tells Stremio what this add-on offers: only streams, for movies
 const manifest = {
   id: 'local.download.addon',
-  version: '1.0.0',
+  version: '1.1.0',
   name: 'Download to NAS',
   description: 'Pick a release from torrent add-ons and download it to your NAS',
   resources: ['stream'],
@@ -274,27 +275,36 @@ async function finishDownloadNow(hash) {
     .filter(f => VIDEO_EXT.includes(nodePath.extname(f.name).toLowerCase()))
     .sort((a, b) => b.size - a.size)[0];
   if (!video) throw new Error('No video file found in torrent');
-  const ext = nodePath.extname(video.name);
   const source = nodePath.join(torrent.save_path, video.name);
 
-  // Folder "Title (Year) a1b2c": the first 5 characters of the info hash keep
-  // several downloads of the same film apart (a clash is practically impossible).
+  // The film goes into a folder "Title (Year)". Several versions of a film share
+  // that folder (a local-files add-on shows each file as a stream of the film).
+  // The file name is NOT changed, so subtitles that come with the torrent keep
+  // matching the name of the video.
   const { title, year } = await getTitleYear(imdbId);
-  const folderName = safeName(`${title} (${year}) ${hash.slice(0, 5)}`);
-  const destDir = nodePath.join(TARGET_DIR, folderName);
-  if (fs.existsSync(destDir)) throw new Error(`Target already exists: ${destDir}`);
-  const dest = nodePath.join(destDir, folderName + ext);
+  const destDir = nodePath.join(TARGET_DIR, safeName(`${title} (${year})`));
+  const fileName = nodePath.basename(video.name);
+  let dest = nodePath.join(destDir, fileName);
+  if (fs.existsSync(dest)) {
+    // Same name and same size: the same release was moved here before, do not create a second copy
+    if (fs.statSync(dest).size === video.size) throw new Error(`Target already exists: ${dest}`);
+    // Same name but a different file: add the first 5 characters of the info hash at the end of the name
+    const p = nodePath.parse(fileName);
+    dest = nodePath.join(destDir, `${p.name} ${hash.slice(0, 5)}${p.ext}`);
+    if (fs.existsSync(dest)) throw new Error(`Target already exists: ${dest}`);
+  }
 
   // Remove the torrent from qBittorrent first (the files are kept), so no file is
   // still in use when it is moved. This also means the torrent no longer seeds.
   await qbPost(sid, 'torrents/delete', { hashes: hash, deleteFiles: 'false' });
   await new Promise(r => setTimeout(r, 2000));
 
+  const folderIsNew = !fs.existsSync(destDir);
   await fs.promises.mkdir(destDir, { recursive: true });
   try {
     await fs.promises.rename(source, dest);
   } catch (e) {
-    await fs.promises.rmdir(destDir).catch(() => {});   // do not leave an empty folder behind
+    if (folderIsNew) await fs.promises.rmdir(destDir).catch(() => {});   // do not leave an empty folder behind
     throw e;
   }
 

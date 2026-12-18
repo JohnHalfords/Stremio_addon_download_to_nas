@@ -1,6 +1,6 @@
 {
   "name": "stremio-addon-download-to-nas",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Stremio add-on that lists torrent releases and downloads the chosen one to a NAS via qBittorrent",
   "main": "server.js",
   "scripts": {

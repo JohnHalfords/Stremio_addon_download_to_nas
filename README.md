@@ -2,7 +2,7 @@
 
 A small self-hosted [Stremio](https://www.stremio.com/) add-on that turns "I want to watch this later" into one click.
 
-For a movie you open in Stremio it lists the releases that torrent add-ons such as **Torrentio** and **TorrentsDB** know about (sorted on seeders, duplicates removed). Clicking a release does **not** play it: the release is sent to **qBittorrent**, a short "Download started" video is shown, and the film downloads in the background. When it is finished, the film is moved into its own folder `Title (Year) a1b2c` in a folder of your choice, ready to be picked up by a local-files library add-on (for example the companion add-on *Stremio_addon_local_files*).
+For a movie you open in Stremio it lists the releases that torrent add-ons such as **Torrentio** and **TorrentsDB** know about (sorted on seeders, duplicates removed). Clicking a release does **not** play it: the release is sent to **qBittorrent**, a short "Download started" video is shown, and the film downloads in the background. When it is finished, the film is moved into its own folder `Title (Year)` in a folder of your choice, ready to be picked up by a local-files library add-on (for example the companion add-on *Stremio_addon_local_files*).
 
 Typical use: slow streams, few peers, or making sure a film is on the NAS for tomorrow evening.
 
@@ -18,7 +18,7 @@ qBittorrent  --> /done/<hash>                move the finished film (set up once
 
 1. **List.** For the IMDb id Stremio asks for, the add-on asks every configured source (a stream add-on) for its releases, merges them, removes duplicates (same info hash), applies an optional size limit and sorts on seeders. Seeders and size are read from the release title (`👤 49 💾 86.50 GB`). Each release becomes a stream named `⬇ <source>`.
 2. **Click.** The stream URL points back to this add-on. It builds a magnet link (with the trackers of the source), adds it to qBittorrent with category `stremio-dl` and the IMDb id as tag, and answers with a 5 second confirmation video. Repeated requests for the same release are ignored.
-3. **Finish.** qBittorrent calls `/done/<hash>` when a torrent is complete. Only torrents with category `stremio-dl` are handled. The add-on looks up title and year at Cinemeta, removes the torrent from qBittorrent (the files stay), moves the largest video file and all `.srt` files into `TARGET_DIR/Title (Year) a1b2c/` and removes the leftover release folder. `a1b2c` is the first 5 characters of the torrent's info hash, so several downloads of the same film never clash.
+3. **Finish.** qBittorrent calls `/done/<hash>` when a torrent is complete. Only torrents with category `stremio-dl` are handled. The add-on looks up title and year at Cinemeta, removes the torrent from qBittorrent (the files stay), moves the largest video file (keeping its original file name, so subtitles from the torrent still match) and all `.srt` files into `TARGET_DIR/Title (Year)/` and removes the leftover release folder. Several versions of a film share that folder (a local-files add-on shows each file as a stream of the film). If a file with the same name but a different size is already there, the first 5 characters of the torrent's info hash (for example `a1b2c`) are added at the end of the new file name. The same release a second time is refused.
 
 Note that a finished torrent is removed from qBittorrent, so it **does not keep seeding**.
 
@@ -132,7 +132,7 @@ Any Stremio add-on that answers `/stream/movie/<imdb>.json` with torrent streams
 | `qBittorrent login failed` | Wrong `QB_URL`, user or password. |
 | `qBittorrent add failed: 200 Fails.` | The torrent is already in qBittorrent (or the magnet is invalid). |
 | The film stays in the download folder | The *Run on torrent finished* command is not set, or the service was down at that moment. Run `curl -s http://127.0.0.1:8006/YOUR-TOKEN/done/<info hash>` by hand. |
-| `Target already exists` | The same torrent was downloaded before; nothing was moved or deleted. |
+| `Target already exists` | The same release (same file name and size) is already in the folder of that film; nothing was moved or deleted. |
 | Everything works by hand but not as a service | systemd does not read `.env` by itself: use `EnvironmentFile=` in the service. |
 
 ## Disclaimer
